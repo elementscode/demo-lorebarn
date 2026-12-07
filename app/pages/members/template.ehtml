@@ -1,5 +1,5 @@
 import "./style.css";
-import { ValidationError, email, getAppUrl, session, sql } from "@elements/app";
+import { ValidationError, email, getAppUrl, session, db } from "@elements/app";
 import favicon from "#app/shared/assets/favicons/favicon.svg";
 import InviteEmail from "#app/emails/invite";
 import { Layout } from "#app/shared/templates/layout";
@@ -48,14 +48,14 @@ interface InviteForm {
 
 export function loadRoster(): Roster {
   return {
-    members: sql<Member>(`select id, name, email, role, createdAt from users order by role desc, name`).all(),
-    invites: sql<PendingInvite>(`
+    members: db.query<Member>`select id, name, email, role, createdAt from users order by role desc, name`.all(),
+    invites: db.query<PendingInvite>`
       select i.id, i.email, i.role, i.token, u.name as invitedByName, i.createdAt
       from invites i
       join users u on u.id = i.invitedBy
       where i.acceptedAt is null
       order by i.createdAt desc
-    `).all(),
+    `.all(),
   };
 }
 
@@ -72,17 +72,17 @@ export function sendInvite(address: string, role: string): Roster {
     throw new ValidationError("Pick a role.");
   }
 
-  if (!sql(`select 1 from users where email = ${to}`).empty()) {
+  if (!db.query`select 1 from users where email = ${to}`.empty()) {
     throw new ValidationError(`${to} already has an account.`);
   }
 
   // Inviting the same address again replaces the old link, so only the
   // newest email works.
-  sql(`delete from invites where email = ${to} and acceptedAt is null`);
+  db.query`delete from invites where email = ${to} and acceptedAt is null`;
 
-  let invite = sql<{ token: string }>(`
+  let invite = db.query<{ token: string }>`
     insert into invites (email, role, invitedBy) values (${to}, ${role}, ${adminId}) returning token
-  `).firstOrThrow();
+  `.firstOrThrow();
 
   email({
     to,
@@ -96,7 +96,7 @@ export function sendInvite(address: string, role: string): Roster {
 /** @rpc */
 export function revokeInvite(inviteId: string): Roster {
   requireAdmin();
-  sql(`delete from invites where id = ${inviteId} and acceptedAt is null`);
+  db.query`delete from invites where id = ${inviteId} and acceptedAt is null`;
 
   return loadRoster();
 }
@@ -109,7 +109,7 @@ export function setRole(userId: string, role: "admin" | "member"): Roster {
     throw new ValidationError("You can't remove your own admin role.");
   }
 
-  sql(`update users set role = ${role} where id = ${userId}`);
+  db.query`update users set role = ${role} where id = ${userId}`;
 
   return loadRoster();
 }

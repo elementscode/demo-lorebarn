@@ -1,4 +1,4 @@
-import { LiveTable, LiveView, ValidationError, ForbiddenError, session, sql, tx } from "@elements/app";
+import { LiveTable, LiveView, ValidationError, ForbiddenError, session, sql, db } from "@elements/app";
 
 export interface Page {
   id: string;
@@ -32,7 +32,7 @@ export interface TreeNode {
 const MAX_TITLE = 200;
 
 function selectPage(id: string): Page {
-  return sql<Page>(`
+  return db.query<Page>`
     select p.id, p.spaceId, s.slug as spaceSlug, p.parentId, p.position, p.title,
            p.body, p.version, p.createdAt, p.updatedAt, p.updatedBy,
            u.name as updatedByName
@@ -40,7 +40,7 @@ function selectPage(id: string): Page {
     join spaces s on s.id = p.spaceId
     left join users u on u.id = p.updatedBy
     where p.id = ${id}
-  `).firstOrThrow("page not found");
+  `.firstOrThrow("page not found");
 }
 
 function cleanTitle(title: string | undefined): string {
@@ -66,14 +66,14 @@ function assertNotDescendant(pageId: string, parentId: string | null) {
     return;
   }
 
-  let cycle = sql(`
+  let cycle = db.query`
     with recursive up as (
       select id, parentId from pages where id = ${parentId}
       union all
       select p.id, p.parentId from pages p join up on p.id = up.parentId
     )
     select 1 from up where id = ${pageId}
-  `);
+  `;
 
   if (!cycle.empty()) {
     throw new ValidationError("A page can't be moved under itself.");
@@ -85,7 +85,7 @@ function assertParentInSpace(parentId: string | null | undefined, spaceId: strin
     return;
   }
 
-  let parent = sql(`select 1 from pages where id = ${parentId} and spaceId = ${spaceId}`);
+  let parent = db.query`select 1 from pages where id = ${parentId} and spaceId = ${spaceId}`;
 
   if (parent.empty()) {
     throw new ValidationError("That parent page is in another space.");
@@ -93,19 +93,18 @@ function assertParentInSpace(parentId: string | null | undefined, spaceId: strin
 }
 
 export let pages: LiveTable<Page> = new LiveTable<Page>({
-  select: (partition, w) => {
-    let inSpace = partition.spaceId ? sql.raw(`p.spaceId = ${partition.spaceId}`) : sql.raw(`true`);
+  select: (partition) => {
+    let inSpace = partition.spaceId ? sql`p.spaceId = ${partition.spaceId}` : sql`true`;
 
-    return sql<Page>(`
+    return sql`
       select p.id, p.spaceId, s.slug as spaceSlug, p.parentId, p.position, p.title,
              p.body, p.version, p.createdAt, p.updatedAt, p.updatedBy,
              u.name as updatedByName
       from pages p
       join spaces s on s.id = p.spaceId
       left join users u on u.id = p.updatedBy
-      where ${inSpace} and ${w.keyset("p")}
-      order by ${w.order("p")} ${w.page()}
-    `);
+      where ${inSpace}
+    `;
   },
 
   insert: (item) => {
@@ -115,22 +114,22 @@ export let pages: LiveTable<Page> = new LiveTable<Page>({
 
     assertParentInSpace(item.parentId, spaceId);
 
-    return tx(() => {
-      let { position } = sql<{ position: number }>(`
+    return db.tx(() => {
+      let { position } = db.query<{ position: number }>`
         select coalesce(max(position), 0) + 1 as position
         from pages
         where spaceId = ${spaceId} and parentId is not distinct from ${item.parentId ?? null}
-      `).firstOrThrow();
+      `.firstOrThrow();
 
-      sql(`
+      db.query`
         insert into pages (id, spaceId, parentId, position, title, body, version, updatedBy)
              values (${item.id}, ${spaceId}, ${item.parentId ?? null}, ${position}, ${title}, ${item.body ?? ""}, 1, ${userId})
-      `);
+      `;
 
-      sql(`
+      db.query`
         insert into pageVersions (pageId, version, title, body, authorId)
              values (${item.id}, 1, ${title}, ${item.body ?? ""}, ${userId})
-      `);
+      `;
 
       return selectPage(item.id!);
     });
@@ -145,15 +144,15 @@ export let pages: LiveTable<Page> = new LiveTable<Page>({
   update: (item) => {
     let userId = session.getOrThrow("userId");
 
-    return tx(() => {
-      let current = sql<Page>(`
+    return db.tx(() => {
+      let current = db.query<Page>`
         select p.id, p.spaceId, p.parentId, p.position, p.title, p.body, p.version,
                u.name as updatedByName
         from pages p
         left join users u on u.id = p.updatedBy
         where p.id = ${item.id}
         for update of p
-      `).firstOrThrow("page not found");
+      `.firstOrThrow("page not found");
 
       if (item.spaceId !== current.spaceId) {
         throw new ValidationError("Pages can't move between spaces.");
@@ -174,23 +173,23 @@ export let pages: LiveTable<Page> = new LiveTable<Page>({
         assertParentInSpace(item.parentId, current.spaceId);
         assertNotDescendant(current.id, item.parentId);
 
-        sql(`update pages set parentId = ${item.parentId}, position = ${item.position} where id = ${item.id}`);
+        db.query`update pages set parentId = ${item.parentId}, position = ${item.position} where id = ${item.id}`;
       }
 
       if (edited) {
         let version = current.version + 1;
 
-        sql(`
+        db.query`
           update pages
              set title = ${title}, body = ${item.body}, version = ${version},
                  updatedAt = now(), updatedBy = ${userId}
            where id = ${item.id}
-        `);
+        `;
 
-        sql(`
+        db.query`
           insert into pageVersions (pageId, version, title, body, authorId)
                values (${item.id}, ${version}, ${title}, ${item.body}, ${userId})
-        `);
+        `;
       }
 
       return selectPage(item.id);
@@ -200,22 +199,22 @@ export let pages: LiveTable<Page> = new LiveTable<Page>({
   delete: (item) => {
     session.getOrThrow("userId");
 
-    let children = sql(`select 1 from pages where parentId = ${item.id}`);
+    let children = db.query`select 1 from pages where parentId = ${item.id}`;
 
     if (!children.empty()) {
       throw new ForbiddenError("Move or delete this page's subpages first.");
     }
 
-    sql(`delete from pages where id = ${item.id}`);
+    db.query`delete from pages where id = ${item.id}`;
   },
 });
 
 export function listSpaces(): Space[] {
-  return sql<Space>(`select id, slug, name, description from spaces order by position, name`).all();
+  return db.query<Space>`select id, slug, name, description from spaces order by position, name`.all();
 }
 
 export function findSpace(slug: string): Space | undefined {
-  return sql<Space>(`select id, slug, name, description from spaces where slug = ${slug}`).first();
+  return db.query<Space>`select id, slug, name, description from spaces where slug = ${slug}`.first();
 }
 
 export function bySiblingOrder(a: Page, b: Page): number {

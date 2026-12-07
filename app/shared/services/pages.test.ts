@@ -1,9 +1,9 @@
-import { test, assert, equal, errorf, sql } from "@elements/app";
+import { test, assert, equal, errorf, db } from "@elements/app";
 import { buildTree, flattenTree, pages, Page } from "./pages";
 import { loginAs, makeSpace, makeUser } from "./testing";
 
 function versions(pageId: string): number[] {
-  return sql<{ version: number }>(`select version from pageVersions where pageId = ${pageId} order by version`)
+  return db.query<{ version: number }>`select version from pageVersions where pageId = ${pageId} order by version`
     .all()
     .map((v) => v.version);
 }
@@ -49,7 +49,7 @@ test("pages", async () => {
     equal(saved.updatedByName, "Grace");
     equal(versions(page.id), [1, 2]);
 
-    let snapshot = sql<{ body: string }>(`select body from pageVersions where pageId = ${page.id} and version = 1`).firstOrThrow();
+    let snapshot = db.query<{ body: string }>`select body from pageVersions where pageId = ${page.id} and version = 1`.firstOrThrow();
     equal(snapshot.body, "one");
   });
 
@@ -102,7 +102,7 @@ test("pages", async () => {
     let message = await threw(() => tree.delete(parent));
 
     assert(message.includes("subpages"), `expected a refusal, got "${message}"`);
-    assert(!sql(`select 1 from pages where id = ${parent.id}`).empty(), "parent should still exist");
+    assert(!db.query`select 1 from pages where id = ${parent.id}`.empty(), "parent should still exist");
   });
 
   test("signed out, nothing can be written", async () => {

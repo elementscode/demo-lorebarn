@@ -1,4 +1,4 @@
-import { NotFoundError, Request, Response, redirect, session, sql } from "@elements/app";
+import { NotFoundError, Request, Response, redirect, session, db } from "@elements/app";
 import { findSpace, listSpaces, pages } from "#app/shared/services/pages";
 import html, { Snapshot, VersionItem } from "./template";
 import { diffBodies } from "./diff";
@@ -22,14 +22,14 @@ export default function route(req: Request, res: Response) {
     throw new NotFoundError("no such space");
   }
 
-  let versions = sql<VersionItem>(`
+  let versions = db.query<VersionItem>`
     select v.id, v.version, v.title, v.authorId, u.name as authorName, v.note, v.createdAt
     from pageVersions v
     join pages p on p.id = v.pageId
     left join users u on u.id = v.authorId
     where v.pageId = ${pageId} and p.spaceId = ${space.id}
     order by v.version desc
-  `).all();
+  `.all();
 
   if (versions.length === 0) {
     throw new NotFoundError("no such page");
@@ -43,10 +43,10 @@ export default function route(req: Request, res: Response) {
     [from, to] = [to, from];
   }
 
-  let snapshots = sql<Snapshot>(`
+  let snapshots = db.query<Snapshot>`
     select version, title, body from pageVersions
     where pageId = ${pageId} and version in (${from}, ${to})
-  `).all();
+  `.all();
 
   let fromSnap = snapshots.find((s) => s.version === from)!;
   let toSnap = snapshots.find((s) => s.version === to)!;

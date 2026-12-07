@@ -1,4 +1,4 @@
-import { test, equal, session, sql } from "@elements/app";
+import { test, equal, session, db } from "@elements/app";
 import { pages } from "#app/shared/services/pages";
 import { loginAs, makeSpace, makeUser } from "#app/shared/services/testing";
 import { diffBodies } from "./diff";
@@ -38,10 +38,10 @@ test("history", () => {
       // restoreVersion redirects when it's done, which surfaces here as a throw.
     }
 
-    let now = sql<{ body: string; version: number }>(`select body, version from pages where id = ${page.id}`).firstOrThrow();
+    let now = db.query<{ body: string; version: number }>`select body, version from pages where id = ${page.id}`.firstOrThrow();
     equal(now, { body: "old prices", version: 3 });
 
-    let note = sql<{ note: string }>(`select note from pageVersions where pageId = ${page.id} and version = 3`).firstOrThrow();
+    let note = db.query<{ note: string }>`select note from pageVersions where pageId = ${page.id} and version = 3`.firstOrThrow();
     equal(note.note, "Restored from version 1");
     equal(session.get("userId"), ada);
   });

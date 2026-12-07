@@ -1,4 +1,4 @@
-import { NotFoundError, Request, Response, redirect, session, sql } from "@elements/app";
+import { NotFoundError, Request, Response, redirect, session, db } from "@elements/app";
 import { findSpace, listSpaces, pages } from "#app/shared/services/pages";
 import { join, leave, listPresent, presence } from "#app/shared/services/presence";
 import html, { startDraft } from "./template";
@@ -19,9 +19,9 @@ export default function route(req: Request, res: Response) {
     throw new NotFoundError("no such space");
   }
 
-  let page = sql<{ title: string; body: string; version: number }>(`
+  let page = db.query<{ title: string; body: string; version: number }>`
     select title, body, version from pages where id = ${pageId} and spaceId = ${space.id}
-  `).first();
+  `.first();
 
   if (!page) {
     throw new NotFoundError("no such page");

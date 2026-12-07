@@ -1,4 +1,4 @@
-import { Channel, session, sql } from "@elements/app";
+import { Channel, session, db } from "@elements/app";
 import { hostname } from "node:os";
 
 export interface PresentUser {
@@ -15,13 +15,13 @@ export interface PresenceEvent {
 export const presence = new Channel<PresenceEvent>("presence");
 
 export function listPresent(pageId: string): PresentUser[] {
-  return sql<PresentUser>(`
+  return db.query<PresentUser>`
     select userId, min(userName) as userName, bool_or(editing) as editing
     from pagePresence
     where pageId = ${pageId}
     group by userId
     order by min(createdAt)
-  `).all();
+  `.all();
 }
 
 /**
@@ -33,17 +33,17 @@ function broadcast(pageId: string) {
 }
 
 export function join(listenerId: string, pageId: string, userId: string, userName: string, editing: boolean) {
-  sql(`
+  db.query`
     insert into pagePresence (listenerId, pageId, userId, userName, editing, host)
          values (${listenerId}, ${pageId}, ${userId}, ${userName}, ${editing}, ${hostname()})
     on conflict (listenerId) do nothing
-  `);
+  `;
 
   broadcast(pageId);
 }
 
 export function leave(listenerId: string, pageId: string) {
-  sql(`delete from pagePresence where listenerId = ${listenerId}`);
+  db.query`delete from pagePresence where listenerId = ${listenerId}`;
   broadcast(pageId);
 }
 
@@ -51,10 +51,10 @@ export function leave(listenerId: string, pageId: string) {
 export function setEditing(pageId: string, editing: boolean) {
   let userId = session.getOrThrow("userId");
 
-  sql(`update pagePresence set editing = ${editing} where pageId = ${pageId} and userId = ${userId}`);
+  db.query`update pagePresence set editing = ${editing} where pageId = ${pageId} and userId = ${userId}`;
   broadcast(pageId);
 }
 
 export function clearThisHost() {
-  sql(`delete from pagePresence where host = ${hostname()}`);
+  db.query`delete from pagePresence where host = ${hostname()}`;
 }

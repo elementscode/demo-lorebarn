@@ -1,5 +1,5 @@
 import "./style.css";
-import { raw, session, sql } from "@elements/app";
+import { raw, session, db } from "@elements/app";
 import favicon from "#app/shared/assets/favicons/favicon.svg";
 import { Layout } from "#app/shared/templates/layout";
 import { Space, pageUrl } from "#app/shared/services/pages";
@@ -60,7 +60,7 @@ export function search(q: string): SearchResult[] {
 
   let options = `StartSel=${OPEN}, StopSel=${CLOSE}, MaxWords=28, MinWords=12, MaxFragments=2, FragmentDelimiter=" … "`;
 
-  let rows = sql<SearchResult>(`
+  let rows = db.query<SearchResult>`
     select p.id, s.slug as spaceSlug, s.name as spaceName, p.title, p.updatedAt,
            u.name as updatedByName,
            tsHeadline('english', p.title, q, 'HighlightAll=true, ' || ${`StartSel=${OPEN}, StopSel=${CLOSE}`}) as titleHtml,
@@ -72,7 +72,7 @@ export function search(q: string): SearchResult[] {
     where p.searchVector @@ q
     order by tsRank(p.searchVector, q) desc, p.updatedAt desc
     limit 25
-  `).all();
+  `.all();
 
   return rows.map((row) => ({ ...row, titleHtml: highlight(row.titleHtml), snippetHtml: highlight(row.snippetHtml) }));
 }

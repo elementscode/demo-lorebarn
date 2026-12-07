@@ -1,5 +1,5 @@
 import "./style.css";
-import { AuthError, ValidationError, redirect, session, sql, tx } from "@elements/app";
+import { AuthError, ValidationError, redirect, session, db } from "@elements/app";
 import favicon from "#app/shared/assets/favicons/favicon.svg";
 import { Logo } from "#app/shared/templates/logo";
 import { Alert } from "@elements/ui/alert";
@@ -23,12 +23,12 @@ interface AcceptForm {
 }
 
 export function findInvite(token: string): InviteInfo | undefined {
-  return sql<InviteInfo>(`
+  return db.query<InviteInfo>`
     select i.email, i.role, u.name as invitedByName
     from invites i
     join users u on u.id = i.invitedBy
     where i.token = ${token} and i.acceptedAt is null
-  `).first();
+  `.first();
 }
 
 /** @rpc */
@@ -43,26 +43,26 @@ export function acceptInvite(token: string, name: string, password: string) {
     throw new ValidationError(`Use at least ${MIN_PASSWORD} characters for your password.`);
   }
 
-  let user = tx(() => {
-    let invite = sql<{ id: string; email: string; role: "admin" | "member" }>(`
+  let user = db.tx(() => {
+    let invite = db.query<{ id: string; email: string; role: "admin" | "member" }>`
       select id, email, role from invites where token = ${token} and acceptedAt is null for update
-    `).first();
+    `.first();
 
     if (!invite) {
       throw new AuthError("This invite has already been used or was revoked.");
     }
 
-    if (!sql(`select 1 from users where email = ${invite.email}`).empty()) {
+    if (!db.query`select 1 from users where email = ${invite.email}`.empty()) {
       throw new ValidationError("That email already has an account. Sign in instead.");
     }
 
-    sql(`update invites set acceptedAt = now() where id = ${invite.id}`);
+    db.query`update invites set acceptedAt = now() where id = ${invite.id}`;
 
-    return sql<{ id: string; role: "admin" | "member" }>(`
+    return db.query<{ id: string; role: "admin" | "member" }>`
       insert into users (email, name, passwordHash, role)
            values (${invite.email}, ${clean}, crypt(${password}, genSalt('bf', 12)), ${invite.role})
       returning id, role
-    `).firstOrThrow();
+    `.firstOrThrow();
   });
 
   session.login({ userId: user.id, userName: clean, role: user.role });

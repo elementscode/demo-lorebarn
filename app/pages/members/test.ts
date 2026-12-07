@@ -1,4 +1,4 @@
-import { test, assert, equal, sql } from "@elements/app";
+import { test, assert, equal, db } from "@elements/app";
 import { loginAs, makeUser } from "#app/shared/services/testing";
 import { acceptInvite } from "#app/pages/invite/template";
 import { sendInvite, setRole } from "./template";
@@ -26,7 +26,7 @@ test("members", async () => {
     let token = invite.token;
     acceptInvite(token, "Sam Carter", "longenough");
 
-    let user = sql<{ name: string; role: string }>(`select name, role from users where email = 'sam@example.com'`).firstOrThrow();
+    let user = db.query<{ name: string; role: string }>`select name, role from users where email = 'sam@example.com'`.firstOrThrow();
     equal(user, { name: "Sam Carter", role: "member" });
 
     let again = await threw(() => acceptInvite(token, "Sam Again", "longenough"));

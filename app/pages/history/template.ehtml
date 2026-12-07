@@ -1,5 +1,5 @@
 import "./style.css";
-import { LiveView, NotFoundError, raw, redirect, session, sql } from "@elements/app";
+import { LiveView, NotFoundError, raw, redirect, session, db } from "@elements/app";
 import favicon from "#app/shared/assets/favicons/favicon.svg";
 import { Layout } from "#app/shared/templates/layout";
 import { Avatar } from "#app/shared/templates/avatar";
@@ -48,11 +48,11 @@ interface RestoreState {
 export function restoreVersion(pageId: string, version: number) {
   let userId = session.getOrThrow("userId");
 
-  let snapshot = sql<Snapshot>(`
+  let snapshot = db.query<Snapshot>`
     select version, title, body from pageVersions where pageId = ${pageId} and version = ${version}
-  `).firstOrThrow("version not found");
+  `.firstOrThrow("version not found");
 
-  let { spaceId } = sql<{ spaceId: string }>(`select spaceId from pages where id = ${pageId}`)
+  let { spaceId } = db.query<{ spaceId: string }>`select spaceId from pages where id = ${pageId}`
     .firstOrThrow("page not found");
 
   // Written through the space's view so every open tree, page and home
@@ -71,10 +71,10 @@ export function restoreVersion(pageId: string, version: number) {
 
   let saved = tree.update({ ...page, title: snapshot.title, body: snapshot.body });
 
-  sql(`
+  db.query`
     update pageVersions set note = ${`Restored from version ${version}`}
      where pageId = ${pageId} and version = ${saved.version} and authorId = ${userId}
-  `);
+  `;
 
   redirect(pageUrl(page));
 }

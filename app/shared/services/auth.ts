@@ -1,4 +1,4 @@
-import { sql, session, AuthError, ForbiddenError, redirect } from "@elements/app";
+import { session, AuthError, ForbiddenError, redirect, db } from "@elements/app";
 
 interface Account {
   id: string;
@@ -24,11 +24,9 @@ export function signin(email: string, password: string) {
     throw new AuthError("Enter your email and password.");
   }
 
-  let user = sql<Account>(
-    `select id, name, role from users
+  let user = db.query<Account>`select id, name, role from users
      where email = ${address}
-       and passwordHash = crypt(${password}, passwordHash)`,
-  ).first();
+       and passwordHash = crypt(${password}, passwordHash)`.first();
 
   if (!user) {
     throw new AuthError("That email and password don't match an account.");
@@ -44,7 +42,7 @@ export function signout() {
 }
 
 export function isUserAdmin(userId: string): boolean {
-  return !sql(`select 1 from users where id = ${userId} and role = 'admin'`).empty();
+  return !db.query`select 1 from users where id = ${userId} and role = 'admin'`.empty();
 }
 
 export function requireAdmin(): string {
