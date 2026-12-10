@@ -6,9 +6,69 @@
 
 Nested pages in markdown with live preview, version diffs and restore, presence on every page, and full-text search.
 
-Lorebarn uses the `editorial` theme from @elements/ui.
+Use this demo as inspiration, or as the starting point for your own app. Your agent creates a new app with this one as the scaffold, and you prompt it to add whatever features you want. The [demo page](https://elements.dev/demos/01a0f3c9-6ed3-7a9a-b2c5-64cab23e4672) has the prompt that built this app.
 
-[Run this app on your machine](https://elements.dev/demos/01a0f3c9-6ed3-7a9a-b2c5-64cab23e4672). Use this demo as inspiration, or as the starting point for your own app. Your agent creates a new app with this one as the scaffold, and you prompt it to add whatever features you want.
+## Run it on your machine
+
+Use a terminal or VS Code. Both end with your own copy of this app running.
+
+### Terminal
+
+Paste this into a terminal. It installs Elements, creates your copy of this app and starts it.
+
+macOS and Linux:
+
+```bash
+curl -fsSL "https://elements.dev/install?create=lorebarn&scaffold=demo-lorebarn" | sh
+```
+
+Windows, in PowerShell:
+
+```powershell
+irm "https://elements.dev/install.ps1?create=lorebarn&scaffold=demo-lorebarn" | iex
+```
+
+If Elements is already installed:
+
+```bash
+elements create lorebarn -scaffold=elementscode/demo-lorebarn
+cd lorebarn
+elements start
+```
+
+### VS Code
+
+**1. Install Elements.** In VS Code, choose Terminal › New Terminal from the menu, paste the command for your system and press Enter.
+
+macOS and Linux:
+
+```bash
+curl -fsSL https://elements.dev/install | sh
+```
+
+Windows:
+
+```powershell
+irm https://elements.dev/install.ps1 | iex
+```
+
+**2. Create your copy of this app.** Still in VS Code, open the command palette (Shift+Command+P on a Mac, Ctrl+Shift+P on Windows and Linux), type `new app`, select **Elements: New App** and press Enter. Paste this into the name box and press Enter:
+
+```text
+lorebarn -scaffold=elementscode/demo-lorebarn
+```
+
+Your copy of this app opens in VS Code with a terminal and Claude Code on the left.
+
+**3. Start your app.** Paste this into that VS Code terminal and press Enter:
+
+```bash
+elements start
+```
+
+Your app opens in VS Code's browser.
+
+The [getting started guide](https://elements.dev/start) shows each step with screenshots. Need help? Write to hello@elements.dev.
 
 ## How it's built
 
